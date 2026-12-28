@@ -8,64 +8,126 @@
     function api(action, data) {
         data = data || {};
         data.action = action;
+        var isQuery = action === "status" || action === "vouchers";
         var body = Object.keys(data).map(function (key) {
             return encodeURIComponent(key) + "=" + encodeURIComponent(data[key]);
         }).join("&");
         var endpoint = "/cgi-bin/drinkfornet.lua" +
-            (action === "status" || action === "vouchers" ? "?action=" + encodeURIComponent(action) : "");
+            (isQuery ? "?action=" + encodeURIComponent(action) : "");
         return fetch(endpoint, {
-            method: action === "status" || action === "vouchers" ? "GET" : "POST",
+            method: isQuery ? "GET" : "POST",
             headers: { "X-DrinkForNet-Admin": token, "Content-Type": "application/x-www-form-urlencoded" },
-            body: action === "status" || action === "vouchers" ? undefined : body
+            body: isQuery ? undefined : body
         }).then(function (response) {
-            return response.json().then(function (json) {
-                if (!response.ok || json.ok === false) throw new Error(json.error || "Request failed");
+            return response.json().catch(function () {
+                throw new Error("Resposta inválida do servidor.");
+            }).then(function (json) {
+                if (!response.ok || json.ok === false) throw new Error(json.error || "Falha na requisição");
                 return json;
             });
         });
     }
     function renderStatus(data) {
-        $("status").innerHTML = [
-            ["Duration", data.duration + " seconds (25 minutes)"],
-            ["Total", data.total], ["Available", data.available],
-            ["Active", data.active], ["Expired", data.expired], ["Revoked", data.revoked]
-        ].map(function (item) { return "<dt>" + item[0] + "</dt><dd>" + item[1] + "</dd>"; }).join("");
+        var status = $("status");
+        var rows = [
+            ["Duração", data.duration + " segundos (25 minutos)"],
+            ["Total", data.total],
+            ["Disponíveis", data.available],
+            ["Ativas", data.active],
+            ["Expiradas", data.expired],
+            ["Revogadas", data.revoked]
+        ];
+        status.textContent = "";
+        rows.forEach(function (row) {
+            var dt = document.createElement("dt");
+            dt.textContent = row[0];
+            var dd = document.createElement("dd");
+            dd.textContent = String(row[1]);
+            status.appendChild(dt);
+            status.appendChild(dd);
+        });
     }
-    function loadStatus() { api("status").then(renderStatus).catch(function (e) { showError(e.message); }); }
+    function loadStatus() {
+        return api("status").then(renderStatus).catch(function (e) { showError(e.message); });
+    }
     function loadVouchers() {
-        api("vouchers").then(function (data) {
-            $("vouchers").innerHTML = data.vouchers.map(function (voucher) {
-                var action = voucher.state === "AVAILABLE" || voucher.state === "ACTIVE"
-                    ? '<button data-id="' + voucher.id + '" type="button">Revoke</button>' : "";
-                return "<tr><td>" + voucher.id + "</td><td>" + voucher.state + "</td><td>" +
-                    (voucher.expires || "—") + "</td><td>" + action + "</td></tr>";
-            }).join("");
-            Array.prototype.forEach.call($("vouchers").querySelectorAll("button"), function (button) {
-                button.addEventListener("click", function () {
-                    if (!window.confirm("Revoke " + button.dataset.id + "?")) return;
-                    api("revoke", { id: button.dataset.id }).then(loadVouchers).then(loadStatus)
-                        .catch(function (e) { showError(e.message); });
-                });
+        return api("vouchers").then(function (data) {
+            var tbody = $("vouchers");
+            tbody.textContent = "";
+            (Array.isArray(data.vouchers) ? data.vouchers : []).forEach(function (voucher) {
+                var tr = document.createElement("tr");
+
+                var idCell = document.createElement("td");
+                idCell.textContent = voucher.id;
+
+                var stateCell = document.createElement("td");
+                stateCell.textContent = voucher.state;
+
+                var expiresCell = document.createElement("td");
+                expiresCell.textContent = voucher.expires
+                    ? new Date(voucher.expires * 1000).toLocaleString("pt-BR")
+                    : "—";
+
+                var actionCell = document.createElement("td");
+                if (voucher.state === "AVAILABLE" || voucher.state === "ACTIVE") {
+                    var button = document.createElement("button");
+                    button.type = "button";
+                    button.dataset.id = voucher.id;
+                    button.textContent = "Revogar";
+                    button.addEventListener("click", function () {
+                        if (!window.confirm("Revogar " + voucher.id + "?")) return;
+                        api("revoke", { id: voucher.id }).then(loadVouchers).then(loadStatus)
+                            .catch(function (e) { showError(e.message); });
+                    });
+                    actionCell.appendChild(button);
+                }
+
+                tr.appendChild(idCell);
+                tr.appendChild(stateCell);
+                tr.appendChild(expiresCell);
+                tr.appendChild(actionCell);
+                tbody.appendChild(tr);
             });
         }).catch(function (e) { showError(e.message); });
     }
     $("saveToken").addEventListener("click", function () {
         token = $("adminToken").value.trim();
         sessionStorage.setItem("drinkfornet-admin-token", token);
-        $("authState").textContent = "Token saved for this browser session.";
-        loadStatus(); loadVouchers();
+        $("authState").textContent = "Token salvo para esta sessão do navegador.";
+        loadStatus();
+        loadVouchers();
     });
     $("adminToken").value = token;
-    $("refresh").addEventListener("click", loadStatus);
-    $("loadVouchers").addEventListener("click", loadVouchers);
+    $("refresh").addEventListener("click", function () { loadStatus(); });
+    $("loadVouchers").addEventListener("click", function () { loadVouchers(); });
     $("generate").addEventListener("click", function () {
         showError("");
         api("generate", { count: $("count").value }).then(function (data) {
-            $("generated").textContent = data.vouchers.map(function (voucher) {
-                return voucher.id + "  " + voucher.voucher;
+            var generated = Array.isArray(data.vouchers) ? data.vouchers : [];
+            $("generated").textContent = generated.map(function (voucher) {
+                return voucher.voucher || "";
             }).join("\n");
-            loadStatus(); loadVouchers();
+            $("copyGenerated").hidden = generated.length === 0;
+            $("copyState").textContent = "";
+            loadStatus();
+            loadVouchers();
         }).catch(function (e) { showError(e.message); });
     });
-    if (token) { loadStatus(); loadVouchers(); }
-}());
+    $("copyGenerated").addEventListener("click", function () {
+        var text = $("generated").textContent;
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+                $("copyState").textContent = "Códigos copiados.";
+            }).catch(function () {
+                $("copyState").textContent = "Não foi possível copiar. Selecione os códigos manualmente.";
+            });
+        } else {
+            $("copyState").textContent = "Copie manualmente os códigos exibidos.";
+        }
+    });
+    if (token) {
+        loadStatus();
+        loadVouchers();
+    }
+})();

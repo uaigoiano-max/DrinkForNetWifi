@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", function () {
     setText(".footer-offer", config.footerOffer);
     setText(".rule-description", config.ruleDescription);
     setText(".gallery-caption", config.galleryCaption);
+
     document.title = config.pageTitle || document.title;
 
     $$(".drink-rule").forEach((element) => {
@@ -80,6 +81,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 dot.type = "button";
                 dot.className = "gallery-dot" + (index === currentPhoto ? " is-active" : "");
                 dot.setAttribute("aria-label", "Abrir foto " + (index + 1));
+                dot.setAttribute("aria-pressed", String(index === currentPhoto));
                 dot.addEventListener("click", () => {
                     currentPhoto = index;
                     renderPhoto();
@@ -96,7 +98,7 @@ document.addEventListener("DOMContentLoaded", function () {
         document.body.classList.toggle("gallery-open", open);
         if (open) {
             lastFocusedElement = document.activeElement;
-            closeGallery.focus();
+            if (closeGallery) closeGallery.focus();
         } else if (lastFocusedElement) {
             lastFocusedElement.focus();
         }
@@ -116,9 +118,24 @@ document.addEventListener("DOMContentLoaded", function () {
     if (next) next.addEventListener("click", () => changePhoto(1));
     document.addEventListener("keydown", (event) => {
         if (!gallery || !gallery.classList.contains("is-open")) return;
-        if (event.key === "Escape") setGallery(false);
-        if (event.key === "ArrowLeft") changePhoto(-1);
-        if (event.key === "ArrowRight") changePhoto(1);
+        if (event.key === "Escape") { setGallery(false); return; }
+        if (event.key === "ArrowLeft") { changePhoto(-1); return; }
+        if (event.key === "ArrowRight") { changePhoto(1); return; }
+        if (event.key === "Tab") {
+            const focusable = Array.from(gallery.querySelectorAll(
+                'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+            )).filter((element) => !element.disabled && element.offsetParent !== null);
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
     });
     renderPhoto();
 
@@ -130,8 +147,9 @@ document.addEventListener("DOMContentLoaded", function () {
             state.textContent = "";
             voucher.setAttribute("aria-invalid", "false");
         });
-        form.addEventListener("submit", () => {
+        form.addEventListener("submit", (event) => {
             if (!voucher.value.trim()) {
+                event.preventDefault();
                 voucher.setAttribute("aria-invalid", "true");
                 state.textContent = "Digite seu código para continuar.";
             }

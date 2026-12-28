@@ -44,6 +44,8 @@ python -m http.server 8080
 
 Abra `http://localhost:8080/index.html` e confirme o layout, as fotos, os links sociais e a galeria. Para testar a entrada usada pelo captive portal, abra também `http://localhost:8080/wifi-free.html`.
 
+Para gerar QR Codes dos vouchers no próprio celular (sem internet) ou imprimir cartões, abra `http://localhost:8080/qrcodes.html`, cole os códigos no formato `DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX` gerados pelo painel admin (um por linha) e toque em **Gerar QR Codes**. Linhas fora do formato ou repetidas são ignoradas e contabilizadas na tela. Toque em um cartão para exibir o QR Code em tamanho grande e aponte a câmera do visitante para a tela; use **Imprimir cartões** para uma folha com os códigos. Cada voucher continua valendo uma única vez e expira em 25 minutos.
+
 Execute a validação automática:
 
 ```bash
@@ -61,6 +63,11 @@ digests dos vouchers.
 
 O painel móvel mostra status, vouchers/sessões, geração e revogação. Ele exige
 o token do administrador e deve ficar acessível somente na rede de gestão.
+
+Em Linux, WSL ou CI, o teste de fumaça do núcleo pode ser executado com
+`bash tests/test-core.sh` (requer `lua` ou `lua5.4` e `sha256sum`; sem eles o
+teste é ignorado). Ele cobre formato DFN, uso único, expiração, revogação e
+auditoria sem gravar códigos no log.
 
 ## 5. Configure o captive portal
 
@@ -96,6 +103,7 @@ TR1200 exato. Até concluir isso, trate o release como candidato.
 | Nome, textos, redes sociais e fotos | `config.js` |
 | Layout e cores | `style.css` |
 | Formulário e estrutura da página | `wifi-free.html` e `index.html` |
+| Gerar/exibir/imprimir QR Codes dos vouchers | `qrcodes.html` |
 | Hardware e cabos recomendados | `docs/RECOMMENDED_HARDWARE.md` |
 | Regras de contribuição | `CONTRIBUTING.md` |
 | Validação local | `scripts/validate-project.mjs` |

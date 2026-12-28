@@ -19,7 +19,10 @@ openwrt/www/cgi-bin/drinkfornet.lua      -> /www/cgi-bin/drinkfornet.lua
 
 Set executable permissions on the Lua core, adapter, init script, and CGI.
 The image must provide Lua, `/dev/urandom`, `sha256sum`, `awk`, and a writable
-`/var/lib/drinkfornet`. Do not install Node.js or Python on the router.
+persistent `/etc/drinkfornet` directory (state is stored in
+`/etc/drinkfornet/vouchers.tsv` and `/etc/drinkfornet/audit.log`; in
+development the core falls back to `/tmp/drinkfornet` only if the default
+directory cannot be created). Do not install Node.js or Python on the router.
 
 Create the admin token out-of-band and protect it:
 
@@ -30,7 +33,18 @@ printf '%s\n' 'replace-with-a-random-operator-token' > /etc/drinkfornet/admin.to
 ```
 
 Do not commit that token. Serve `admin/` separately from the captive portal,
-then configure its CGI URL if the web server is not rooted at `/www`.
+then configure its CGI URL if the web server is not rooted at `/www`. The
+admin JavaScript calls `/cgi-bin/drinkfornet.lua`; adjust that path if your
+web server maps the CGI elsewhere.
+
+The QR Code generator is optional and runs only on the operator device. Copy
+`qrcodes.html` and `vendor/qrcode.js` (plus `style.css`-independent assets) to
+the management area or open them directly from the repository; do not expose
+the operator code list or `qrcodes.html` through the visitor portal. The
+helper has no backend and never stores vouchers on the router.
+
+On a Linux, WSL or CI host, run `bash tests/test-core.sh` to exercise the core
+(Lua or lua5.4 plus sha256sum are required; otherwise the script skips).
 
 ## Network adapter
 

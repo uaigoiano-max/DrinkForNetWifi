@@ -32,3 +32,14 @@ jobs:
         run: |
           node --check script.js
           node --check config.js
+          node --check admin/admin.js
+
+      - name: Install Lua for core smoke test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+
+      - name: Run OpenWrt core smoke test
+        run: |
+          chmod +x tests/test-core.sh
+          bash tests/test-core.sh

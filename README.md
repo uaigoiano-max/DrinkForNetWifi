@@ -148,6 +148,9 @@ Para colocar uma cópia no ar rapidamente, siga o [Quickstart](QUICKSTART.md). A
 
 - Landing page responsiva com identidade visual própria, sem framework.
 - Fluxo de voucher temporário integrado ao formulário de autenticação do captive portal.
+- Núcleo local em Lua para OpenWrt que gera vouchers aleatórios no formato `DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX`, persiste apenas digests SHA-256 e impõe uso único com validade de 1500 segundos.
+- Painel administrativo móvel separado do portal de visitantes, com token de sessão, geração, acompanhamento e revogação.
+- Gerador local de QR Codes (`qrcodes.html`) para transformar os códigos emitidos em cartões na tela ou impressos, sem enviar dados à internet.
 - Galeria de fotos para facilitar o reconhecimento de quem disponibiliza a rede.
 - Instruções objetivas de localização, como **na pista**, **atrás do palco** ou outro ponto combinado.
 - Links sociais para identificação e contato.
@@ -190,9 +193,10 @@ Expiração automática e desconexão
 
 | Regra | Comportamento |
 | --- | --- |
-| Duração | 25 minutos por voucher |
-| Identidade | Um código individual por acesso |
-| Compartilhamento | Evitado por não existir uma senha global |
+| Duração | 25 minutos (1500 segundos) por voucher |
+| Formato | `DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX` (24 caracteres aleatórios do alfabeto sem caracteres ambíguos) |
+| Identidade | Um código individual por acesso, de uso único (`AVAILABLE → ACTIVE → EXPIRED`) |
+| Compartilhamento | Evitado por não existir uma senha global; cada QR Code também é individual |
 | Expiração | Controlada pelo hotspot/captive portal |
 | Renovação | Novo voucher após nova interação |
 | Landing page | Explica o fluxo e coleta o voucher |
@@ -228,6 +232,8 @@ wifi-free/
 ├── style.css            # Sistema visual e responsividade
 ├── script.js            # Galeria, validação e interações
 ├── config.js            # Nome, links, fotos e textos personalizáveis
+├── qrcodes.html         # Gerador local de QR Codes e cartões imprimíveis
+├── vendor/qrcode.js     # Biblioteca QR local (MIT, qrcode-generator 1.4.4)
 ├── QUICKSTART.md        # Instalação rápida
 ├── docs/RECOMMENDED_HARDWARE.md
 │                         # Roteador, powerbank e cabos
@@ -373,7 +379,7 @@ As cores principais estão concentradas nas variáveis do início de `style.css`
 }
 ```
 
-O breakpoint mobile principal é `700px`. Evite importar fontes, bibliotecas ou imagens externas: o captive portal pode abrir antes de a internet ser liberada.
+O breakpoint mobile principal é `780px`. Evite importar fontes, bibliotecas ou imagens externas: o captive portal pode abrir antes de a internet ser liberada.
 
 Para uma personalização segura:
 
@@ -410,7 +416,7 @@ O formulário contém variáveis que normalmente são substituídas pelo firmwar
 </form>
 ```
 
-Não remova ou renomeie esses campos sem consultar a documentação do captive portal. A aparência da página pode ser alterada livremente, mas o contrato de autenticação depende do equipamento.
+Não remova ou renomeie esses campos sem consultar a documentação do captive portal. O campo de voucher usa como placeholder o formato `DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX`, que corresponde ao formato gerado pelo núcleo local. A aparência da página pode ser alterada livremente, mas o contrato de autenticação depende do equipamento.
 
 ### 8. Checklist rápido após personalizar
 
@@ -813,15 +819,15 @@ Depois de gerar o lote no painel do roteador:
 5. Marque como usado imediatamente após a entrega.
 6. Nunca publique o lote em grupo aberto, story ou QR Code público.
 
-Formato sugerido:
+Os códigos emitidos seguem o formato `DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX` (por exemplo, `DFN-ABCD2345-EFGH6789-JKLM2345` — exemplo ilustrativo, não é um voucher válido). Exporte a lista gerada no painel administrativo e guarde-a como uma nota protegida:
 
 ```text
-DRINK-01  ☐ disponível
-DRINK-02  ☐ disponível
-DRINK-03  ☐ disponível
-DRINK-04  ☐ disponível
-DRINK-05  ☐ disponível
+DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX  ☐ disponível
+DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX  ☐ disponível
+DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX  ☐ disponível
 ```
+
+Para transformar os códigos em cartões com QR Code, abra `qrcodes.html` no celular ou no computador do operador (funciona offline), cole um código por linha e use **Gerar QR Codes**; toque em um cartão para exibir em tela cheia ou use **Imprimir cartões**. O QR Code apenas codifica o voucher: a validação de uso único e a expiração de 25 minutos continuam no núcleo local do roteador.
 
 Se possível, utilize um gerenciador de senhas ou nota protegida por biometria em vez de uma anotação sem proteção.
 
@@ -915,7 +921,9 @@ O objetivo não é parecer um painel técnico. É fazer a infraestrutura desapar
 
 ## 🚀 Roadmap sugerido
 
-- [ ] Painel operacional para gerar e marcar vouchers como usados.
+- [x] Painel operacional para gerar, acompanhar e revogar vouchers (release candidate).
+- [x] Gerador local de QR Codes e cartões imprimíveis para os vouchers emitidos.
+- [ ] Backend de firewall/captive portal validado fisicamente no Cudy TR1200.
 - [ ] Integração com APIs de captive portal compatíveis.
 - [ ] Métricas anônimas de vouchers emitidos e expirados.
 - [ ] Modo offline para consultar a lista de vouchers.

@@ -9,12 +9,13 @@
 > **An open-source portable captive-portal experience for turning connectivity into a real-world social interaction.**
 
 > **Current version — prepared MVP (release candidate):** includes a
-> dependency-conscious Lua + shell OpenWrt core, persistent local vouchers and
-> a mobile admin panel. Sessions are exactly **1500 seconds (25 minutes)**.
-> Physical validation is still pending on the exact Cudy TR1200 revision and
-> event firmware; this is not production-certified. Read
-> [architecture](docs/ARCHITECTURE.md), [deployment](docs/DEPLOYMENT.md), and
-> [release notes](docs/RELEASE-NOTES.md).
+> dependency-conscious Lua + shell OpenWrt core, persistent local vouchers, a
+> mobile admin panel and an offline QR Code / printable card generator
+> (`qrcodes.html`). Vouchers use the format `DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX`
+> and sessions are exactly **1500 seconds (25 minutes)**. Physical validation
+> is still pending on the exact Cudy TR1200 revision and event firmware; this
+> is not production-certified. Read [architecture](docs/ARCHITECTURE.md),
+> [deployment](docs/DEPLOYMENT.md), and [release notes](docs/RELEASE-NOTES.md).
 
 ## 🌐 Try the demo
 
@@ -80,7 +81,10 @@ The visitor connects to the temporary Wi-Fi, sees the landing page, finds the pe
 
 - Responsive static landing page with no framework.
 - Captive-portal form with firmware placeholders.
-- Individual temporary voucher flow.
+- Individual, single-use temporary voucher flow (`DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX`, 1500 seconds).
+- Local Lua core for OpenWrt that stores only SHA-256 voucher digests.
+- Protected mobile admin panel separated from the visitor portal.
+- Offline QR Code generator (`qrcodes.html`) for displaying on a phone or printing cards.
 - Configurable host name, social links, texts and photos (the access duration is fixed at 25 minutes).
 - Local-first operation for networks without external internet access.
 - Accessible gallery with keyboard and reduced-motion support.
@@ -117,7 +121,10 @@ Run the project checks:
 node scripts/validate-project.mjs
 node --check script.js
 node --check config.js
+node --check admin/admin.js
 ```
+
+To generate QR Codes locally, open `http://localhost:8080/qrcodes.html`, paste voucher codes (one per line) and click **Gerar QR Codes**. Tap a card for a full-screen QR Code or click **Imprimir cartões** for a printable A4 sheet. Each voucher remains single-use and expires 25 minutes after activation.
 
 Read the full [Quickstart guide](QUICKSTART.md) for router deployment and physical testing.
 
@@ -147,10 +154,11 @@ You can customize:
 
 - host name and social profile;
 - hero text and exchange rule;
-- access duration;
 - location instructions;
 - photos and gallery caption;
 - social links and colors.
+
+The access duration is not configurable: it stays fixed at 25 minutes (1500 seconds) in the interface and in the Lua core.
 
 Keep `index.html` and `wifi-free.html` synchronized. The captive portal form depends on these placeholders:
 
@@ -180,15 +188,17 @@ The main colors are CSS variables at the top of `style.css`:
 }
 ```
 
-The primary mobile breakpoint is `700px`. After changing the layout, test a narrow viewport and a desktop viewport, keep both HTML entry points identical, and run the validation commands before copying files to the router.
+The primary mobile breakpoint is `780px`. After changing the layout, test a narrow viewport and a desktop viewport, keep both HTML entry points identical, and run the validation commands before copying files to the router.
 
 ## 🧱 Architecture
 
 The prepared MVP also includes `openwrt/` (Lua core, protected CGI, init/cron
 and an explicit failing network adapter), `admin/` (a management-only mobile
-panel), and the [deployment checklist](docs/DEPLOYMENT.md). Keep `admin/`
-outside the visitor portal. The exact Cudy TR1200 revision and firmware still
-require physical validation.
+panel), `qrcodes.html` + `vendor/qrcode.js` (an offline QR Code and printable
+card generator), and the [deployment checklist](docs/DEPLOYMENT.md). Keep
+`admin/` outside the visitor portal, and copy `qrcodes.html`/`vendor/` only to
+the operator device or management area. The exact Cudy TR1200 revision and
+firmware still require physical validation.
 
 | Layer | Technology |
 | --- | --- |

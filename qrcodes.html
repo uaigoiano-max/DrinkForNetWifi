@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f0e17">
+    <title>DrinkForNet — Gerador de QR Codes</title>
+    <style>
+        :root {
+            --night: #0f0e17;
+            --panel: #1a1925;
+            --cream: #f5f0e8;
+            --muted: #a8a49e;
+            --pink: #ff6b7a;
+            --yellow: #ffd855;
+            --line: rgba(245, 240, 232, .18);
+            --radius: 12px;
+        }
+        * { box-sizing: border-box; }
+        html { background: var(--night); }
+        body {
+            margin: 0;
+            background: var(--night);
+            color: var(--cream);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+        main { max-width: 980px; margin: 0 auto; padding: 24px 5vw 48px; }
+        header { border-bottom: 1px solid var(--line); padding-bottom: 16px; margin-bottom: 24px; }
+        .eyebrow {
+            margin: 0 0 8px;
+            color: var(--yellow);
+            font: 11px Consolas, "Courier New", monospace;
+            letter-spacing: .1em;
+            text-transform: uppercase;
+        }
+        h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 5vw, 2.4rem); letter-spacing: -.03em; }
+        .lead { margin: 0; color: var(--muted); max-width: 60ch; }
+        .controls {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+        label { display: block; margin-bottom: 8px; font-weight: 600; }
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            resize: vertical;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--night);
+            color: var(--cream);
+            padding: 12px;
+            font: 15px Consolas, "Courier New", monospace;
+            line-height: 1.5;
+        }
+        textarea:focus, button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        button {
+            border: 0;
+            border-radius: 8px;
+            padding: 12px 18px;
+            font: 600 14px system-ui, sans-serif;
+            cursor: pointer;
+        }
+        .primary { background: var(--pink); color: #1a0a0d; }
+        .primary:hover { filter: brightness(1.08); }
+        .secondary { background: var(--yellow); color: #1a1400; }
+        .secondary:hover { filter: brightness(1.08); }
+        .ghost { background: transparent; color: var(--cream); border: 1px solid var(--line); }
+        .ghost:hover { border-color: var(--yellow); color: var(--yellow); }
+        .hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+        .status { margin: 8px 0 0; color: var(--yellow); font-size: 13px; min-height: 1.2em; }
+        .status.is-error { color: #ff9b9b; }
+        .warning {
+            margin: 0 0 24px;
+            padding: 12px 14px;
+            border-left: 3px solid var(--yellow);
+            background: rgba(255, 216, 85, .08);
+            color: #e6dfd2;
+            font-size: 14px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 14px;
+        }
+        .card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: #fff;
+            color: #111;
+            cursor: zoom-in;
+            text-align: center;
+        }
+        .card .qr { width: 100%; aspect-ratio: 1; max-width: 220px; }
+        .card .qr svg { display: block; width: 100%; height: auto; }
+        .card .code {
+            margin-top: 8px;
+            font: 700 13px/1.25 Consolas, "Courier New", monospace;
+            word-break: break-word;
+            color: #111;
+        }
+        .card .order { margin-bottom: 4px; color: #666; font: 11px Consolas, monospace; }
+        .empty { color: var(--muted); text-align: center; padding: 32px 0; }
+
+        /* overlay de exibição grande para o visitante escanear */
+        .qr-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: none;
+            place-items: center;
+            background: rgba(0, 0, 0, .92);
+            padding: 16px;
+        }
+        .qr-modal.is-open { display: grid; }
+        .qr-modal-panel {
+            width: min(92vw, 560px);
+            max-height: 96vh;
+            overflow: auto;
+            padding: 16px;
+            border-radius: 16px;
+            background: #fff;
+            color: #111;
+            text-align: center;
+        }
+        .qr-modal-panel .qr { width: min(78vw, 480px); margin: 0 auto; }
+        .qr-modal-panel .qr svg { display: block; width: 100%; height: auto; }
+        .qr-modal-code {
+            margin: 8px 0 12px;
+            font: 700 clamp(16px, 4.5vw, 24px) Consolas, "Courier New", monospace;
+            word-break: break-word;
+        }
+        .qr-modal-tip { margin: 0 0 12px; color: #555; font-size: 13px; }
+        .qr-modal-close {
+            position: relative;
+            background: #111;
+            color: #fff;
+            width: 100%;
+            padding: 12px;
+        }
+
+        @media print {
+            @page { margin: 10mm; }
+            html, body { background: #fff; color: #000; }
+            main { max-width: none; padding: 0; }
+            .screen-only { display: none !important; }
+            .grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 6mm;
+            }
+            .card {
+                border: 1px solid #999;
+                border-radius: 3mm;
+                padding: 3mm;
+                break-inside: avoid;
+                page-break-inside: avoid;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .card .qr { max-width: none; }
+            .card .code { font-size: 10pt; }
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <header class="screen-only">
+            <p class="eyebrow">DrinkForNet · operador</p>
+            <h1>Gerador de QR Codes</h1>
+            <p class="lead">Cole os códigos de voucher (um por linha). Os QR Codes são gerados neste aparelho, sem enviar nada para a internet.</p>
+        </header>
+
+        <section class="controls screen-only" aria-label="Códigos de voucher">
+            <label for="codes">Códigos de voucher</label>
+            <textarea id="codes" placeholder="DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX" autocapitalize="characters" spellcheck="false"></textarea>
+            <div class="actions">
+                <button class="primary" id="generateBtn" type="button">Gerar QR Codes</button>
+                <button class="secondary" id="printBtn" type="button" hidden>Imprimir cartões</button>
+                <button class="ghost" id="clearBtn" type="button">Limpar</button>
+            </div>
+            <p class="hint">Formato aceito: <code>DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX</code>. Os códigos precisam existir no roteador (gerados pelo painel admin ou pelo núcleo Lua). Toque em um cartão para exibir o QR Code em tamanho grande.</p>
+            <p id="inputStatus" class="status" role="status" aria-live="polite"></p>
+        </section>
+
+        <p class="warning screen-only">Cada voucher funciona uma única vez e expira em 25 minutos após a ativação. Não compartilhe a mesma imagem com duas pessoas.</p>
+
+        <section id="grid" class="grid" aria-live="polite"></section>
+        <p id="emptyState" class="empty">Nenhum QR Code gerado ainda.</p>
+    </main>
+
+    <div id="qrModal" class="qr-modal" role="dialog" aria-modal="true" aria-labelledby="qrModalCode" aria-describedby="qrModalTip" hidden>
+        <div class="qr-modal-panel">
+            <div id="qrModalQr" class="qr"></div>
+            <p id="qrModalCode" class="qr-modal-code"></p>
+            <p id="qrModalTip" class="qr-modal-tip">Aponte a câmera do celular para esta tela. Aumente o brilho se o ambiente estiver escuro.</p>
+            <button id="qrModalClose" class="qr-modal-close" type="button">Fechar</button>
+        </div>
+    </div>
+
+    <script src="vendor/qrcode.js"></script>
+    <script>
+        (function () {
+            "use strict";
+            var STORAGE_KEY = "drinkfornet-qr-codes";
+            var CODE_PATTERN = /^DFN-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
+            var codesInput = document.getElementById("codes");
+            var grid = document.getElementById("grid");
+            var emptyState = document.getElementById("emptyState");
+            var inputStatus = document.getElementById("inputStatus");
+            var generateBtn = document.getElementById("generateBtn");
+            var printBtn = document.getElementById("printBtn");
+            var clearBtn = document.getElementById("clearBtn");
+            var modal = document.getElementById("qrModal");
+            var modalQr = document.getElementById("qrModalQr");
+            var modalCode = document.getElementById("qrModalCode");
+            var modalClose = document.getElementById("qrModalClose");
+            var lastFocus = null;
+
+            function makeQrSvg(code, large) {
+                var qr = qrcode(0, "M");
+                qr.addData(code);
+                qr.make();
+                var cell = large ? 8 : 4;
+                return qr.createSvgTag({
+                    cellSize: cell,
+                    margin: cell * 4,
+                    scalable: true,
+                    alt: "QR Code do voucher " + code,
+                    title: "Voucher " + code
+                });
+            }
+
+            function openModal(code, trigger) {
+                modalQr.innerHTML = makeQrSvg(code, true);
+                modalCode.textContent = code;
+                lastFocus = trigger || document.activeElement;
+                modal.hidden = false;
+                modal.classList.add("is-open");
+                document.body.style.overflow = "hidden";
+                modalClose.focus();
+            }
+
+            function closeModal() {
+                modal.classList.remove("is-open");
+                modal.hidden = true;
+                modalQr.innerHTML = "";
+                document.body.style.overflow = "";
+                if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+            }
+
+            function parseCodes() {
+                var seen = Object.create(null);
+                var codes = [];
+                var invalid = 0;
+                var duplicates = 0;
+                codesInput.value
+                    .split(/\r?\n/)
+                    .map(function (line) { return line.trim().toUpperCase(); })
+                    .filter(function (line) { return line.length > 0; })
+                    .forEach(function (line) {
+                        if (!CODE_PATTERN.test(line)) {
+                            invalid += 1;
+                            return;
+                        }
+                        if (seen[line]) {
+                            duplicates += 1;
+                            return;
+                        }
+                        seen[line] = true;
+                        codes.push(line);
+                    });
+                return { codes: codes, invalid: invalid, duplicates: duplicates };
+            }
+
+            function setStatus(count, invalid, duplicates) {
+                if (!codesInput.value.trim()) {
+                    inputStatus.textContent = "";
+                    inputStatus.classList.remove("is-error");
+                    return;
+                }
+                var messages = [];
+                if (count) messages.push(count + (count === 1 ? " código válido" : " códigos válidos") + ".");
+                if (invalid) messages.push(invalid + (invalid === 1 ? " linha ignorada por formato inválido" : " linhas ignoradas por formato inválido") + ".");
+                if (duplicates) messages.push(duplicates + (duplicates === 1 ? " código repetido ignorado" : " códigos repetidos ignorados") + ".");
+                inputStatus.textContent = messages.join(" ");
+                inputStatus.classList.toggle("is-error", count === 0);
+            }
+
+            function render(codes) {
+                grid.innerHTML = "";
+                if (!codes.length) {
+                    emptyState.hidden = false;
+                    printBtn.hidden = true;
+                    return;
+                }
+                emptyState.hidden = true;
+                printBtn.hidden = false;
+                codes.forEach(function (code, index) {
+                    var card = document.createElement("button");
+                    card.type = "button";
+                    card.className = "card";
+                    card.setAttribute("aria-label", "Ampliar QR Code " + code);
+
+                    var order = document.createElement("span");
+                    order.className = "order screen-only";
+                    order.textContent = String(index + 1).padStart(2, "0");
+
+                    var qrBox = document.createElement("span");
+                    qrBox.className = "qr";
+                    qrBox.innerHTML = makeQrSvg(code, false);
+
+                    var label = document.createElement("span");
+                    label.className = "code";
+                    label.textContent = code;
+
+                    card.appendChild(order);
+                    card.appendChild(qrBox);
+                    card.appendChild(label);
+                    card.addEventListener("click", function () { openModal(code, card); });
+                    grid.appendChild(card);
+                });
+            }
+
+            function saveCodes() {
+                try { localStorage.setItem(STORAGE_KEY, codesInput.value); } catch (error) { /* ignorar */ }
+            }
+
+            function loadCodes() {
+                try { return localStorage.getItem(STORAGE_KEY) || ""; } catch (error) { return ""; }
+            }
+
+            generateBtn.addEventListener("click", function () {
+                var parsed = parseCodes();
+                saveCodes();
+                setStatus(parsed.codes.length, parsed.invalid, parsed.duplicates);
+                render(parsed.codes);
+            });
+
+            printBtn.addEventListener("click", function () {
+                if (parseCodes().codes.length) window.print();
+            });
+
+            clearBtn.addEventListener("click", function () {
+                codesInput.value = "";
+                saveCodes();
+                setStatus(0, 0, 0);
+                render([]);
+                codesInput.focus();
+            });
+
+            modalClose.addEventListener("click", closeModal);
+            modal.addEventListener("click", function (event) {
+                if (event.target === modal) closeModal();
+            });
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && modal.classList.contains("is-open")) closeModal();
+                if (event.key === "Tab" && modal.classList.contains("is-open")) {
+                    event.preventDefault();
+                    modalClose.focus();
+                }
+            });
+
+            codesInput.value = loadCodes();
+            if (codesInput.value.trim()) {
+                var initial = parseCodes();
+                setStatus(initial.codes.length, initial.invalid, initial.duplicates);
+                render(initial.codes);
+            }
+        }());
+    </script>
+</body>
+</html>

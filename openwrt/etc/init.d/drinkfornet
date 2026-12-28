@@ -3,7 +3,9 @@ START=95
 STOP=10
 
 start() {
-    mkdir -p /var/lib/drinkfornet
+    umask 077
+    mkdir -p /etc/drinkfornet
+    chmod 700 /etc/drinkfornet
     logger -t drinkfornet "local voucher core ready; network adapter remains an explicit stub"
     /usr/sbin/drinkfornet-adapter reconcile >/dev/null 2>&1 || true
 }

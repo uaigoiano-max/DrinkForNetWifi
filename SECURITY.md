@@ -13,7 +13,12 @@ ou firmware Cudy.
 O painel em `admin/` não pertence ao portal de visitantes. Sirva-o somente na
 rede de administração, use HTTPS/restrição do servidor quando disponível e
 proteja `/etc/drinkfornet/admin.token`. O CGI não implementa contas, TLS ou
-controle de papéis.
+controle de papéis. O gerador `qrcodes.html` roda localmente no dispositivo do
+operador com a biblioteca `vendor/qrcode.js`, aceita somente códigos no
+formato DFN e não envia dados pela rede; ainda assim, a lista de códigos fica
+em `localStorage` do navegador usado, então trate esse dispositivo como
+sensível. Um QR Code impresso ou exibido é um segredo de acesso: quem o ler
+pode consumir o voucher uma única vez.
 
 ## Não publique segredos
 
@@ -24,9 +29,9 @@ Nunca envie para este repositório:
 - tokens de autenticação;
 - arquivos `.env`, `.key`, `.pem` ou `.crt`;
 - logs com dados de visitantes;
-- configurações administrativas exportadas do hotspot.
-- o arquivo `/var/lib/drinkfornet/audit.log` em relatórios públicos;
-- o arquivo `/var/lib/drinkfornet/vouchers.tsv` (contém digests operacionais).
+- configurações administrativas exportadas do hotspot;
+- o arquivo `/etc/drinkfornet/audit.log` em relatórios públicos;
+- o arquivo `/etc/drinkfornet/vouchers.tsv` (contém digests operacionais).
 
 O núcleo persiste apenas digests SHA-256 e nunca grava os códigos emitidos.
 Mesmo assim, trate tokens entregues e logs locais como informação operacional

@@ -18,11 +18,11 @@ window.DrinkForNetConfig = {
     drinkRule: "01 bebida",
     ruleDescription:
         "Defina uma troca clara e voluntária para liberar 25 minutos de acesso à rede VIP.",
-    accessMinutes: 25,
     locationOnFloor:
         "Procure a pessoa anfitriã no ponto combinado. Veja as fotos ou siga o perfil indicado para reconhecê-la. 😉",
     locationBackstage:
         "Pergunte pela pessoa anfitriã à equipe do local — segurança, produção ou staff. Seja educado(a) e eles vão ajudar você. 🙏",
+    accessMinutes: 25,
     galleryCaption: "É essa pessoa que você está procurando.",
     footerOffer: "01 BEBIDA · 25 MIN",
     socialLinks: {

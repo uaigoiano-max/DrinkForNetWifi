@@ -20,6 +20,8 @@ const requiredFiles = [
     "admin/index.html",
     "admin/admin.css",
     "admin/admin.js",
+    "qrcodes.html",
+    "vendor/qrcode.js",
     "docs/ARCHITECTURE.md",
     "docs/DEPLOYMENT.md",
     "docs/RELEASE-NOTES.md",
@@ -62,6 +64,32 @@ if (!/sha256sum/.test(core) || !/urandom/.test(core)) {
 }
 if (!/sessionStorage/.test(readFileSync(join(root, "admin/admin.js"), "utf8"))) {
     errors.push("O painel administrativo precisa manter o token somente na sessão do navegador.");
+}
+const qrPage = readFileSync(join(root, "qrcodes.html"), "utf8");
+if (!qrPage.includes("vendor/qrcode.js")) {
+    errors.push("qrcodes.html precisa usar a biblioteca local vendor/qrcode.js.");
+}
+if (!qrPage.includes("DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX")) {
+    errors.push("qrcodes.html precisa documentar o formato DFN-XXXXXXXX-XXXXXXXX-XXXXXXXX.");
+}
+const inlineScripts = [...qrPage.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+if (inlineScripts.length === 0) {
+    errors.push("qrcodes.html precisa conter o script inline do gerador.");
+}
+for (const match of inlineScripts) {
+    try {
+        new Function(match[1]);
+    } catch (error) {
+        errors.push(`Erro de sintaxe no script inline de qrcodes.html: ${error.message}`);
+    }
+}
+for (const scriptFile of ["script.js", "config.js", "admin/admin.js"]) {
+    const source = readFileSync(join(root, scriptFile), "utf8");
+    try {
+        new Function(source);
+    } catch (error) {
+        errors.push(`Erro de sintaxe em ${scriptFile}: ${error.message}`);
+    }
 }
 for (const document of ["README.md", "README.en.md", "QUICKSTART.md", "SECURITY.md"]) {
     const content = readFileSync(join(root, document), "utf8");

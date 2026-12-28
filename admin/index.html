@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,30 +10,35 @@
     <main>
         <header>
             <p class="eyebrow">DRINKFORNET / LOCAL ADMIN</p>
-            <h1>Voucher control</h1>
-            <p class="notice">This panel is for the operator on the management network. It is not part of the visitor captive portal.</p>
+            <h1>Painel de controle</h1>
+            <p class="notice">Este painel é para o operador na rede de gestão. Não faz parte do captive portal de visitantes.</p>
         </header>
         <section class="auth card">
-            <label for="adminToken">Admin token</label>
-            <input id="adminToken" type="password" autocomplete="off" placeholder="Configured on the router">
-            <button id="saveToken" type="button">Save on this device</button>
-            <p id="authState" class="muted">The token is kept only in this browser session.</p>
+            <label for="adminToken">Token de administrador</label>
+            <input id="adminToken" type="password" autocomplete="off" placeholder="Token configurado no roteador">
+            <button id="saveToken" type="button">Salvar neste dispositivo</button>
+            <p id="authState" class="muted">O token é mantido somente na sessão deste navegador.</p>
         </section>
         <section class="card">
-            <div class="section-title"><h2>Status</h2><button id="refresh" type="button">Refresh</button></div>
-            <dl id="status"><dt>Loading…</dt></dl>
+            <div class="section-title"><h2>Status</h2><button id="refresh" type="button">Atualizar</button></div>
+            <dl id="status"><dt>Carregando…</dt></dl>
         </section>
         <section class="card">
-            <div class="section-title"><h2>Generate vouchers</h2></div>
-            <label for="count">Quantity (1–100)</label>
+            <div class="section-title"><h2>Gerar vouchers</h2></div>
+            <label for="count">Quantidade (1–100)</label>
             <input id="count" type="number" min="1" max="100" value="1">
-            <button id="generate" type="button">Generate</button>
+            <button id="generate" type="button">Gerar</button>
             <p id="generated" class="output" aria-live="polite"></p>
-            <p class="warning">Codes are shown once. Copy them to the operator's secure notes; only digests are persisted.</p>
+            <p id="copyState" class="muted" aria-live="polite"></p>
+            <div class="actions">
+                <button id="copyGenerated" type="button" hidden>Copiar códigos</button>
+                <a href="../qrcodes.html" target="_blank" rel="noopener">Abrir gerador de QR Codes</a>
+            </div>
+            <p class="warning">Os códigos são exibidos uma única vez. Copie-os para as notas seguras do operador; apenas os digests SHA-256 são persistidos. Cole os códigos em “Gerar QR Codes” antes de fechar esta tela.</p>
         </section>
         <section class="card">
-            <div class="section-title"><h2>Vouchers and sessions</h2><button id="loadVouchers" type="button">Refresh list</button></div>
-            <div class="table-wrap"><table><thead><tr><th>ID</th><th>State</th><th>Expires (epoch)</th><th>Action</th></tr></thead><tbody id="vouchers"></tbody></table></div>
+            <div class="section-title"><h2>Vouchers e sessões</h2><button id="loadVouchers" type="button">Atualizar lista</button></div>
+            <div class="table-wrap"><table><thead><tr><th>ID</th><th>Estado</th><th>Expira</th><th>Ação</th></tr></thead><tbody id="vouchers"></tbody></table></div>
         </section>
         <p id="error" class="error" role="alert"></p>
     </main>

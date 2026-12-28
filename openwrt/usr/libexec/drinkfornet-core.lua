@@ -2,7 +2,7 @@
 -- DrinkForNet local voucher core.
 -- The file format deliberately stores only SHA-256 token digests.
 
-local STATE_DIR = os.getenv("DRINKFORNET_STATE_DIR") or "/var/lib/drinkfornet"
+local STATE_DIR = os.getenv("DRINKFORNET_STATE_DIR") or "/etc/drinkfornet"
 local DB_FILE = os.getenv("DRINKFORNET_DB") or (STATE_DIR .. "/vouchers.tsv")
 local AUDIT_FILE = os.getenv("DRINKFORNET_AUDIT") or (STATE_DIR .. "/audit.log")
 local LOCK_DIR = DB_FILE .. ".lock"
@@ -19,11 +19,30 @@ local function command_ok(command)
     return a == true and (c == nil or c == 0)
 end
 
-local function ensure_state()
-    if not command_ok("mkdir -p " .. shell_quote(STATE_DIR)) then
-        return nil, "cannot create state directory"
+local function secure_file(path)
+    os.execute("chmod 600 " .. shell_quote(path) .. " 2>/dev/null")
+end
+
+-- Ensure persistent state directory (OpenWrt /var é tmpfs → reinício perde tudo)
+if not command_ok("mkdir -p " .. shell_quote(STATE_DIR)) then
+    if STATE_DIR == "/etc/drinkfornet" then
+        -- fallback para /tmp apenas quando o caminho padrão não existe (dev)
+        STATE_DIR = "/tmp/drinkfornet"
+        DB_FILE = STATE_DIR .. "/vouchers.tsv"
+        AUDIT_FILE = STATE_DIR .. "/audit.log"
+        LOCK_DIR = DB_FILE .. ".lock"
+        if not command_ok("mkdir -p " .. shell_quote(STATE_DIR)) then
+            io.stderr:write("ERROR: cannot create state directory\n")
+            os.exit(1)
+        end
+    else
+        io.stderr:write("ERROR: cannot create state directory: ", STATE_DIR, "\n")
+        os.exit(1)
     end
-    return true
+end
+
+local function ensure_state()
+    return command_ok("mkdir -p " .. shell_quote(STATE_DIR))
 end
 
 local function lock()
@@ -44,9 +63,19 @@ local function now()
 end
 
 local function normalize(token)
-    local value = tostring(token or ""):upper():gsub("%s+", ""):gsub("-", "")
-    if not value:match("^DFN[A-Z0-9]+$") or #value > 64 then return nil end
-    return value
+    local value = tostring(token or ""):upper():gsub("%s+", "")
+    if not value:match("^DFN%-[A-Z0-9]+%-[A-Z0-9]+%-[A-Z0-9]+$") then return nil end
+    local parts = {}
+    for part in value:gmatch("[^-]+") do parts[#parts + 1] = part end
+    if #parts ~= 4 or parts[1] ~= "DFN"
+        or #parts[2] ~= 8 or #parts[3] ~= 8 or #parts[4] ~= 8 then
+        return nil
+    end
+    local compact = value:gsub("-", "")
+    for i = 1, #compact do
+        if not ALPHABET:find(compact:sub(i, i), 1, true) then return nil end
+    end
+    return compact
 end
 
 local function sha256(value)
@@ -113,6 +142,7 @@ local function save_records(records)
     end
     file:flush()
     file:close()
+    secure_file(temporary)
     if not os.rename(temporary, DB_FILE) then
         os.remove(temporary)
         return nil, "cannot atomically replace voucher database"
@@ -123,9 +153,9 @@ end
 local function audit(action, record, detail)
     local file = io.open(AUDIT_FILE, "a")
     if file then
-        file:write(now(), "\t", action, "\t", record and record.id or "-", "\t",
-            record and record.state or "-", "\t", detail or "-", "\n")
+        file:write(now(), "\t", action, "\t", record and record.id or "-", "\t", record and record.state or "-", "\t", detail or "-", "\n")
         file:close()
+        secure_file(AUDIT_FILE)
     end
 end
 
@@ -176,8 +206,11 @@ local function with_lock(fn)
 end
 
 local function action_generate(count, json)
-    count = tonumber(count) or 1
-    if count < 1 or count > 100 or count % 1 ~= 0 then return fail("count must be an integer from 1 to 100", json) end
+    if count == nil then count = 1 end
+    count = tonumber(count)
+    if not count or count < 1 or count > 100 or count % 1 ~= 0 then
+        return fail("count must be an integer from 1 to 100", json)
+    end
     local result, error_message = with_lock(function()
         local records = load_records()
         reconcile(records)
@@ -230,8 +263,15 @@ local function action_reconcile(json)
 end
 
 local function action_list(json)
-    local records = load_records()
-    reconcile(records)
+    local records, error_message = with_lock(function()
+        local list = load_records()
+        if reconcile(list) then
+            local saved, save_error = save_records(list)
+            if not saved then error(save_error) end
+        end
+        return list
+    end)
+    if not records then return fail(error_message or "list failed", json) end
     if json then
         local items = {}
         for _, record in ipairs(records) do items[#items + 1] = record_json(record) end
@@ -271,8 +311,11 @@ local function action_activate(value, json)
         return record
     end)
     if not result then return fail(error_message or "activation failed", json) end
-    if json then print_json('{"ok":true,"duration":' .. DURATION .. ',"voucher":' .. record_json(result) .. "}")
-    else print("OK\t" .. result.id .. "\t" .. result.state .. "\t" .. result.expires) end
+    if json then
+        print_json('{"ok":true,"duration":' .. DURATION .. ',"voucher":' .. record_json(result) .. "}")
+    else
+        print("OK\t" .. result.id .. "\t" .. result.state .. "\t" .. result.expires)
+    end
     return true
 end
 
@@ -291,14 +334,24 @@ local function action_revoke(value, json)
         return record
     end)
     if not result then return fail(error_message or "revocation failed", json) end
-    if json then print_json('{"ok":true,"voucher":' .. record_json(result) .. "}")
-    else print("OK\t" .. result.id .. "\tREVOKED") end
+    if json then
+        print_json('{"ok":true,"voucher":' .. record_json(result) .. "}")
+    else
+        print("OK\t" .. result.id .. "\tREVOKED")
+    end
     return true
 end
 
 local function action_status(json)
-    local records = load_records()
-    reconcile(records)
+    local records, error_message = with_lock(function()
+        local list = load_records()
+        if reconcile(list) then
+            local saved, save_error = save_records(list)
+            if not saved then error(save_error) end
+        end
+        return list
+    end)
+    if not records then return fail(error_message or "status failed", json) end
     local counts = { AVAILABLE = 0, ACTIVE = 0, EXPIRED = 0, REVOKED = 0 }
     local active_until = 0
     for _, record in ipairs(records) do
@@ -315,15 +368,19 @@ local function action_status(json)
     return true
 end
 
-local command = arg[1] or "status"
+local args = {}
 local json = false
-for i = 2, #arg do
-    if arg[i] == "--json" then json = true end
+for i = 1, #arg do
+    if arg[i] == "--json" then
+        json = true
+    else
+        args[#args + 1] = arg[i]
+    end
 end
-if command == "--json" then json = true; command = arg[2] or "status" end
+local command = args[1] or "status"
 
 if command == "generate" then
-    os.exit(action_generate(arg[2] == "--json" and 1 or arg[2], json) and 0 or 1)
+    os.exit(action_generate(args[2], json) and 0 or 1)
 elseif command == "list" then
     os.exit(action_list(json) and 0 or 1)
 elseif command == "status" then
@@ -331,9 +388,9 @@ elseif command == "status" then
 elseif command == "reconcile" then
     os.exit(action_reconcile(json) and 0 or 1)
 elseif command == "activate" then
-    os.exit(action_activate(arg[2], json) and 0 or 1)
+    os.exit(action_activate(args[2], json) and 0 or 1)
 elseif command == "revoke" then
-    os.exit(action_revoke(arg[2], json) and 0 or 1)
+    os.exit(action_revoke(args[2], json) and 0 or 1)
 else
     os.exit(fail("unknown command", json) and 0 or 1)
 end
